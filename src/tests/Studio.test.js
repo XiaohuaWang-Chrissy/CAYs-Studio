@@ -15,7 +15,6 @@ import {
   projects,
   team,
   reelRows,
-  serviceClips,
   copy,
   manifestoTokens,
 } from '$lib/data/studio.js';
@@ -137,7 +136,6 @@ describe('studio media', () => {
     ...projects.flatMap((p) =>
       p.videos.flatMap((v) => [v.src, v.preview, v.poster])
     ),
-    ...serviceClips.flatMap((v) => [v.preview, v.poster]),
     ...reelRows.flat(),
     ...team.map((m) => m.photo),
     ...team.map((m) => m.website).filter((url) => url.startsWith('/')),

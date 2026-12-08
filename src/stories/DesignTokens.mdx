@@ -211,31 +211,30 @@ Defined in `src/app.scss` — import with `var(--token-name)`.
 
 ### Studio Theme (Neon on Ink)
 
-A near-black base with two neon accents and one acid highlight, styled after
-Apple's product pages: big type, soft glass, and video doing the talking. Used
-by the main site in `src/routes/+page.svelte`.
+A near-black base with two neon accents and one acid highlight, in the loud
+style of a social-video agency: full-bleed video, huge condensed capitals,
+square buttons with hard shadows, and solid blocks of color. Used by the main
+site in `src/routes/+page.svelte`.
 
-| Swatch                                                                                                                                         | Token                  | Value                       | Usage                                             |
-| ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | --------------------------- | ------------------------------------------------- |
-| <span style={{ display: 'inline-block', width: '32px', height: '32px', background: '#0b0b10', border: '1px solid #ccc' }} />                   | `--color-ink`          | `#0b0b10`                   | Page background, project viewer, cut-outs         |
-| <span style={{ display: 'inline-block', width: '32px', height: '32px', background: '#15151d', border: '1px solid #ccc' }} />                   | `--color-ink-raised`   | `#15151d`                   | Raised surfaces: work cards, form card            |
-| <span style={{ display: 'inline-block', width: '32px', height: '32px', background: '#1d1d28', border: '1px solid #ccc' }} />                   | `--color-ink-elevated` | `#1d1d28`                   | Lit edge of raised surfaces (card gradients)      |
-| <span style={{ display: 'inline-block', width: '32px', height: '32px', background: 'rgba(255, 255, 255, 0.12)', border: '1px solid #ccc' }} /> | `--color-ink-line`     | `rgba(255, 255, 255, 0.12)` | Borders on controls: inputs, pills, buttons       |
-| <span style={{ display: 'inline-block', width: '32px', height: '32px', background: 'rgba(255, 255, 255, 0.07)', border: '1px solid #ccc' }} /> | `--color-ink-hairline` | `rgba(255, 255, 255, 0.07)` | Quiet dividers between sections and list rows     |
-| <span style={{ display: 'inline-block', width: '32px', height: '32px', background: '#f2f2f7', border: '1px solid #ccc' }} />                   | `--color-fg`           | `#f2f2f7`                   | Primary text on dark                              |
-| <span style={{ display: 'inline-block', width: '32px', height: '32px', background: '#a0a0b4', border: '1px solid #ccc' }} />                   | `--color-fg-muted`     | `#a0a0b4`                   | Secondary text: intros, descriptions              |
-| <span style={{ display: 'inline-block', width: '32px', height: '32px', background: '#6c6c80', border: '1px solid #ccc' }} />                   | `--color-fg-subtle`    | `#6c6c80`                   | Tertiary text: indexes, counts, footer fine print |
-| <span style={{ display: 'inline-block', width: '32px', height: '32px', background: '#ff2e88', border: '1px solid #ccc' }} />                   | `--color-neon-pink`    | `#ff2e88`                   | Primary accent: record dot, gradient start        |
-| <span style={{ display: 'inline-block', width: '32px', height: '32px', background: '#00e5ff', border: '1px solid #ccc' }} />                   | `--color-neon-cyan`    | `#00e5ff`                   | Secondary accent: text links, gradient end        |
-| <span style={{ display: 'inline-block', width: '32px', height: '32px', background: '#e4ff1a', border: '1px solid #ccc' }} />                   | `--color-acid`         | `#e4ff1a`                   | Main call-to-action fill                          |
+| Swatch                                                                                                                                         | Token                  | Value                       | Usage                                              |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | --------------------------- | -------------------------------------------------- |
+| <span style={{ display: 'inline-block', width: '32px', height: '32px', background: '#0b0b10', border: '1px solid #ccc' }} />                   | `--color-ink`          | `#0b0b10`                   | Page background, project viewer, cut-outs          |
+| <span style={{ display: 'inline-block', width: '32px', height: '32px', background: '#15151d', border: '1px solid #ccc' }} />                   | `--color-ink-raised`   | `#15151d`                   | Raised surfaces: work cards, form card             |
+| <span style={{ display: 'inline-block', width: '32px', height: '32px', background: '#1d1d28', border: '1px solid #ccc' }} />                   | `--color-ink-elevated` | `#1d1d28`                   | Lit edge of raised surfaces (card gradients)       |
+| <span style={{ display: 'inline-block', width: '32px', height: '32px', background: 'rgba(255, 255, 255, 0.12)', border: '1px solid #ccc' }} /> | `--color-ink-line`     | `rgba(255, 255, 255, 0.12)` | Borders on controls: inputs, pills, buttons        |
+| <span style={{ display: 'inline-block', width: '32px', height: '32px', background: 'rgba(255, 255, 255, 0.07)', border: '1px solid #ccc' }} /> | `--color-ink-hairline` | `rgba(255, 255, 255, 0.07)` | Quiet dividers between sections and list rows      |
+| <span style={{ display: 'inline-block', width: '32px', height: '32px', background: '#f2f2f7', border: '1px solid #ccc' }} />                   | `--color-fg`           | `#f2f2f7`                   | Primary text on dark                               |
+| <span style={{ display: 'inline-block', width: '32px', height: '32px', background: '#a0a0b4', border: '1px solid #ccc' }} />                   | `--color-fg-muted`     | `#a0a0b4`                   | Secondary text: intros, descriptions               |
+| <span style={{ display: 'inline-block', width: '32px', height: '32px', background: '#6c6c80', border: '1px solid #ccc' }} />                   | `--color-fg-subtle`    | `#6c6c80`                   | Tertiary text: indexes, counts, footer fine print  |
+| <span style={{ display: 'inline-block', width: '32px', height: '32px', background: '#ff2e88', border: '1px solid #ccc' }} />                   | `--color-neon-pink`    | `#ff2e88`                   | Second color: tags, sticker badge, pink tape       |
+| <span style={{ display: 'inline-block', width: '32px', height: '32px', background: '#00e5ff', border: '1px solid #ccc' }} />                   | `--color-neon-cyan`    | `#00e5ff`                   | Third color: tags, text links, gradient end        |
+| <span style={{ display: 'inline-block', width: '32px', height: '32px', background: '#e4ff1a', border: '1px solid #ccc' }} />                   | `--color-acid`         | `#e4ff1a`                   | Lead color: headline, buttons, tape, contact block |
 
 Effects built from the colors above:
 
-| Swatch                                                                                                                                                                 | Token             | Value                                                                                         | Usage                                          |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| <span style={{ display: 'inline-block', width: '32px', height: '32px', background: 'linear-gradient(90deg, #ff2e88, #b45cff, #00e5ff)', border: '1px solid #ccc' }} /> | `--gradient-neon` | `linear-gradient(90deg, var(--color-neon-pink) 0%, #b45cff 50%, var(--color-neon-cyan) 100%)` | Gradient text, progress bar, rules, wordmark   |
-| <span style={{ display: 'inline-block', width: '32px', height: '32px', background: 'rgba(11, 11, 16, 0.6)', border: '1px solid #ccc' }} />                             | `--glass-bg`      | `rgba(11, 11, 16, 0.6)`                                                                       | Frosted nav bar and menu background            |
-|                                                                                                                                                                        | `--glass-filter`  | `saturate(180%) blur(20px)`                                                                   | Pairs with `--glass-bg` as a `backdrop-filter` |
+| Swatch                                                                                                                                                                 | Token             | Value                                                                                         | Usage                                   |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------- | --------------------------------------- |
+| <span style={{ display: 'inline-block', width: '32px', height: '32px', background: 'linear-gradient(90deg, #ff2e88, #b45cff, #00e5ff)', border: '1px solid #ccc' }} /> | `--gradient-neon` | `linear-gradient(90deg, var(--color-neon-pink) 0%, #b45cff 50%, var(--color-neon-cyan) 100%)` | Progress bar, footer wordmark spotlight |
 
 ### CUNY Blue Gradient Colors
 
@@ -313,15 +312,17 @@ Defined in `src/app.scss` — import with `var(--token-name)`.
 
 ### Font Families
 
-| Token            | Value                                                                                                                       | Usage                                 |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| `--font-display` | `-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Helvetica Neue', 'PingFang SC', 'Noto Sans SC', sans-serif` | Headings, titles, logo                |
-| `--font-sans`    | `-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', 'PingFang SC', 'Noto Sans SC', sans-serif`    | Body text, buttons, nav               |
-| `--font-mono`    | `'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace`                                                               | Small indexes and numbers (`01 / 03`) |
-| `--font-chinese` | `'PingFang SC', 'Noto Sans SC', sans-serif`                                                                                 | Chinese text                          |
+| Token              | Value                                                                                                                       | Usage                                |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `--font-display`   | `-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Helvetica Neue', 'PingFang SC', 'Noto Sans SC', sans-serif` | Headings, titles, logo               |
+| `--font-sans`      | `-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', 'PingFang SC', 'Noto Sans SC', sans-serif`    | Body text, buttons, nav              |
+| `--font-mono`      | `'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace`                                                               | Code-like text                       |
+| `--font-condensed` | `'Anton', Impact, 'Arial Narrow', 'PingFang SC', 'Noto Sans SC', sans-serif`                                                | Headlines, tags, buttons (uppercase) |
+| `--font-chinese`   | `'PingFang SC', 'Noto Sans SC', sans-serif`                                                                                 | Chinese text                         |
 
 Apple devices use the built-in San Francisco font; everything else downloads
-Inter from Google Fonts. Chinese characters fall through to PingFang SC (Apple)
+Inter from Google Fonts. Headlines use Anton, a condensed display face from
+Google Fonts, set in capitals; where Google Fonts is blocked, Impact stands in. Chinese characters fall through to PingFang SC (Apple)
 or Noto Sans SC. On `:lang(zh)` only `--font-mono` changes: it falls back to
 PingFang SC / Noto Sans SC so Chinese characters in mono text still render.
 
@@ -751,10 +752,10 @@ Defined in `src/app.scss` — import with `var(--token-name)`.
 | `--border-width-divider` | `2px`   | Section separators             |
 | `--border-width-accent`  | `4px`   | Pull quotes, accent bars       |
 | `--border-radius-sm`     | `8px`   | Cards, buttons, swatches       |
-| `--radius-sm`            | `12px`  | Form inputs, small media       |
-| `--radius-md`            | `20px`  | Video clips, glass panels      |
-| `--radius-lg`            | `32px`  | Work cards, contact card       |
-| `--radius-pill`          | `999px` | Buttons, nav pill, tags        |
+| `--radius-sm`            | `2px`   | Video clips, photos            |
+| `--radius-md`            | `4px`   | Small surfaces                 |
+| `--radius-lg`            | `6px`   | Work cards, color blocks       |
+| `--radius-pill`          | `999px` | Fully round shapes             |
 
 ## Portfolio Profile
 

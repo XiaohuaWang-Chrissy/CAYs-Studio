@@ -133,14 +133,6 @@ export const reelRows = [
   ],
 ];
 
-// The loop that floats next to each service when it is hovered.
-export const serviceClips = [
-  clip('canopy2'),
-  clip('homture4'),
-  clip('homture3'),
-  clip('flashlight1'),
-];
-
 export const copy = {
   en: {
     meta: {
@@ -162,15 +154,15 @@ export const copy = {
       switchLabel: 'Switch to Chinese',
     },
     hero: {
-      eyebrow: 'Based in NYC',
-      tagline: "Your product's first step from zero to viral.",
+      // Sits under the big CAY'S STUDIO title
+      tagline: 'From zero to viral.',
+      badge: 'Based in NYC',
       cta1: 'See our work',
       cta2: 'Get a quote',
-      steps: ['Script.', 'Cast.', 'Shoot.', 'Edit.'],
-      stepsSub: 'From script to screen, we handle it all.',
+      // Run along the yellow tape under the hero
+      steps: ['Script', 'Cast', 'Shoot', 'Edit'],
       pause: 'Pause background video',
       play: 'Play background video',
-      scroll: 'Scroll',
     },
     about: {
       label: 'Who we are',
@@ -302,15 +294,13 @@ export const copy = {
       switchLabel: '切换到英文',
     },
     hero: {
-      eyebrow: '纽约工作室',
-      tagline: '你的商品、品牌与功能，从 0 到 1 打造爆款的第一步。',
+      tagline: '从 0 到 1，打造爆款。',
+      badge: '纽约工作室',
       cta1: '查看作品',
       cta2: '免费报价',
       steps: ['脚本', '达人', '拍摄', '剪辑'],
-      stepsSub: '从脚本到成片，我们全流程负责。',
       pause: '暂停背景视频',
       play: '播放背景视频',
-      scroll: '向下滚动',
     },
     about: {
       label: '关于我们',

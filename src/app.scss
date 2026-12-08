@@ -1,8 +1,9 @@
 @use '$lib/styles' as *;
 
-// Inter is only downloaded on devices without Apple's system font (SF Pro),
-// because the font stacks below list the system font first.
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=JetBrains+Mono:wght@400;500&display=swap');
+// Anton is the condensed headline face. Inter is only downloaded on devices
+// without Apple's system font (SF Pro), because the font stacks below list
+// the system font first.
+@import url('https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400..800&family=JetBrains+Mono:wght@400;500&display=swap');
 
 :root {
   --color-black: #080808;
@@ -37,12 +38,9 @@
     #b45cff 50%,
     var(--color-neon-cyan) 100%
   );
-  --glass-bg: rgba(11, 11, 16, 0.6);
-  --glass-filter: saturate(180%) blur(20px);
-
-  --radius-sm: 12px;
-  --radius-md: 20px;
-  --radius-lg: 32px;
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
   --radius-pill: 999px;
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -57,6 +55,9 @@
     -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue',
     'PingFang SC', 'Noto Sans SC', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  // Impact is the fallback where Google Fonts is blocked (e.g. in China)
+  --font-condensed:
+    'Anton', Impact, 'Arial Narrow', 'PingFang SC', 'Noto Sans SC', sans-serif;
   --font-chinese: 'PingFang SC', 'Noto Sans SC', sans-serif;
 
   --font-size-root: 16px;

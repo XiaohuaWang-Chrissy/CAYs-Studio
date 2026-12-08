@@ -9,7 +9,6 @@
     projects,
     team,
     reelRows,
-    serviceClips,
     manifestoTokens,
   } from '$lib/data/studio.js';
   import {
@@ -22,15 +21,9 @@
     reveal,
     scrollProgress,
     countUp,
-    magnetic,
     marquee,
     cursorFollower,
-    spotlight,
     clamp,
-    mix,
-    rangeProgress,
-    easeInOutCubic,
-    pinProgress,
     prefersReducedMotion,
   } from '$lib/actions/motion.js';
 
@@ -49,6 +42,9 @@
   );
   const people = $derived(team.map((m) => ({ ...m, ...t.team.members[m.id] })));
   const words = $derived(manifestoTokens(t.about.manifesto, lang.current));
+  const badge = $derived(t.hero.badge.toUpperCase());
+  // The tapes hold three identical sets of words (see `marquee`)
+  const tapeCopies = [0, 1, 2];
 
   /** Files in static/ need the base path; outside links pass through. */
   const asset = (path) =>
@@ -57,14 +53,9 @@
 
   // Elements the scroll engine reads from and writes to
   let heroEl = $state();
-  let heroStickyEl = $state();
-  let heroSlotEl = $state();
-  let heroStageEl = $state();
-  let heroHaloEl = $state();
   let heroVideoEl = $state();
   let progressEl = $state();
   let navLinksEl = $state();
-  let floatEl = $state();
   let chapterEls = $state([]);
   let cardEls = $state([]);
   let dialogEl = $state();
@@ -72,7 +63,6 @@
 
   // Interface state
   let scrolled = $state(false);
-  let heroPast = $state(false);
   let heroPaused = $state(false);
   let activeSection = $state('');
   let menuOpen = $state(false);
@@ -100,17 +90,6 @@
     }
   });
 
-  // Pointer position, for the video that trails the services list
-  const pointer = { x: 0, y: 0 };
-
-  $effect(() => {
-    const index = hoveredService;
-    floatEl?.querySelectorAll('video').forEach((video, i) => {
-      if (i === index) video.play().catch(() => {});
-      else video.pause();
-    });
-  });
-
   onMount(() => {
     const reduce = prefersReducedMotion();
     const root = document.documentElement;
@@ -123,25 +102,11 @@
     const stopMotion = startMotion();
 
     // ----- Measurements: on load, resize, font load and language switch -----
-    let stageHeight = 0; // height of the pinned hero stage
-    let startScale = 0.89; // hero frame width ÷ viewport width, at the top
-    let startY = 0; // hero frame top, from the top of the stage
-    let portrait = false;
     let docHeight = 0;
     let sectionTops = [];
     let chapterTops = [];
 
-    const measure = (v) => {
-      if (heroStickyEl && heroSlotEl) {
-        const stage = heroStickyEl.getBoundingClientRect();
-        const slot = heroSlotEl.getBoundingClientRect();
-        stageHeight = heroStickyEl.offsetHeight;
-        startScale = clamp(slot.width / v.width, 0.5, 1);
-        startY = slot.top - stage.top;
-        portrait = v.width < v.height;
-        heroEl.style.setProperty('--s0', startScale.toFixed(4));
-        heroEl.style.setProperty('--t0', `${startY.toFixed(1)}px`);
-      }
+    const measure = () => {
       docHeight = root.scrollHeight;
       sectionTops = copy.en.nav.links.map(({ id }) => {
         const el = document.getElementById(id);
@@ -152,13 +117,11 @@
         el ? parseFloat(getComputedStyle(el).top) || 0 : 0
       );
     };
-    measure({ width: window.innerWidth, height: window.innerHeight });
+    measure();
     const offResize = onResize(measure);
 
     // ----- Every frame the page scrolls -----
     let heroOnScreen = true;
-    let lastRadius = '';
-    let lastPan = '';
     const chapterPlaying = [];
 
     const setChapterPlaying = (i, play) => {
@@ -178,7 +141,7 @@
       const heroRect = heroEl?.getBoundingClientRect();
       const chapterRects = chapterEls.map((el) => el?.getBoundingClientRect());
 
-      // Nav: glass background, reading progress, active link
+      // Nav: solid background, reading progress, active link
       scrolled = v.y > 8;
       const max = docHeight - v.height;
       if (progressEl) {
@@ -192,43 +155,17 @@
       }
       activeSection = active;
 
-      // Hero: the framed reel grows to fill the screen, then the steps appear
+      // Hero: the headline lifts away and the video pushes in as it leaves
       if (heroRect) {
-        const rect = heroRect;
-        const onScreen = rect.bottom > 0;
+        const onScreen = heroRect.bottom > 0;
         if (onScreen !== heroOnScreen) {
           heroOnScreen = onScreen;
           if (!onScreen) heroVideoEl?.pause();
           else if (!heroPaused) heroVideoEl?.play().catch(() => {});
         }
-        if (onScreen) {
-          const p = pinProgress(rect.top, rect.height, stageHeight);
+        if (onScreen && !reduce) {
+          const p = clamp(-heroRect.top / Math.max(1, heroRect.height));
           heroEl.style.setProperty('--p', p.toFixed(4));
-          heroPast = p > 0.18;
-
-          if (!reduce) {
-            const e = easeInOutCubic(rangeProgress(p, 0, 0.42));
-            const scale = mix(startScale, 1, e);
-            const frame = `translate3d(0, ${mix(startY, 0, e).toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
-            heroStageEl.style.transform = frame;
-            heroHaloEl.style.transform = frame;
-            heroHaloEl.style.opacity = (1 - e).toFixed(3);
-            // Corners stay round while framed and square off at full bleed
-            const radius = `${(28 * (1 - rangeProgress(e, 0.8, 1))).toFixed(1)}px`;
-            if (radius !== lastRadius) {
-              heroStageEl.style.setProperty('--radius', radius);
-              lastRadius = radius;
-            }
-            heroVideoEl.style.transform = `scale(${mix(1.14, 1, e).toFixed(4)})`;
-            // On tall phone screens, pan across the four panels of the wall
-            const pan = portrait
-              ? `${(rangeProgress(p, 0.46, 0.92) * 100).toFixed(1)}% 50%`
-              : '';
-            if (pan !== lastPan) {
-              heroVideoEl.style.objectPosition = pan;
-              lastPan = pan;
-            }
-          }
         }
       }
 
@@ -250,29 +187,8 @@
     };
     const offFrame = onFrame(update);
 
-    // ----- The video that trails the pointer over the services list -----
-    let floatX = 0;
-    let floatY = 0;
-    let floatShown = false;
-    const offFloat = onFrame(() => {
-      if (!floatEl) return;
-      const on = hoveredService >= 0;
-      if (!on && !floatShown) return;
-      if (on && !floatShown) {
-        floatX = pointer.x;
-        floatY = pointer.y;
-      }
-      floatShown = on;
-      const dx = pointer.x - floatX;
-      floatX += dx * 0.12;
-      floatY += (pointer.y - floatY) * 0.12;
-      const tilt = clamp(dx * 0.05, -10, 10);
-      floatEl.style.transform = `translate3d(${floatX.toFixed(1)}px, ${floatY.toFixed(1)}px, 0) rotate(${tilt.toFixed(2)}deg)`;
-    });
-
     return () => {
       offFrame();
-      offFloat();
       offResize();
       stopMotion();
       root.classList.remove('motion-ready');
@@ -321,11 +237,6 @@
     heroPaused = !heroPaused;
     if (heroPaused) heroVideoEl?.pause();
     else heroVideoEl?.play().catch(() => {});
-  }
-
-  function trackPointer(event) {
-    pointer.x = event.clientX;
-    pointer.y = event.clientY;
   }
 
   // ----- Project viewer: grows out of the card or video that opened it -----
@@ -456,7 +367,7 @@
   <meta name="description" content={t.meta.description} />
 </svelte:head>
 
-<svelte:window onkeydown={onKeydown} onpointermove={trackPointer} />
+<svelte:window onkeydown={onKeydown} />
 
 <div class="studio">
   <!-- ===== NAV ===== -->
@@ -468,7 +379,6 @@
         aria-label={t.nav.home}
         onclick={(e) => goTo('top', e)}
       >
-        <span class="rec" aria-hidden="true"></span>
         <span>CAY’S STUDIO</span>
       </a>
 
@@ -550,93 +460,102 @@
   <div class="page">
     <!-- ===== HERO ===== -->
     <section class="hero" id="top" bind:this={heroEl}>
-      <div class="hero-sticky" bind:this={heroStickyEl}>
-        <div class="hero-ambient" aria-hidden="true"></div>
-
-        <div class="hero-head" class:is-past={heroPast}>
-          <p class="hero-eyebrow intro" style="--i: 0">{t.hero.eyebrow}</p>
-          <h1 class="hero-title" aria-label="CAY’S STUDIO">
-            <span
-              class="wordmark hero-mark"
-              data-text="CAY’S STUDIO"
-              aria-hidden="true"
-              use:spotlight={{ within: '.hero-head', intro: true }}
-              >CAY’S STUDIO</span
-            >
-          </h1>
-          <p class="hero-tagline intro" style="--i: 3">{t.hero.tagline}</p>
-          <div class="hero-ctas intro" style="--i: 4">
-            <a
-              class="btn btn--acid"
-              href="#work"
-              use:magnetic
-              onclick={(e) => goTo('work', e)}>{t.hero.cta1}</a
-            >
-            <a
-              class="btn-link"
-              href="#contact"
-              onclick={(e) => goTo('contact', e)}
-              >{t.hero.cta2}<span class="chev" aria-hidden="true">›</span></a
-            >
-          </div>
-        </div>
-
-        <!-- Where the video frame sits before scrolling; measured, never seen -->
-        <div class="hero-slot" bind:this={heroSlotEl} aria-hidden="true"></div>
-
-        <div class="hero-media">
-          <div
-            class="hero-halo"
-            bind:this={heroHaloEl}
-            aria-hidden="true"
-          ></div>
-          <div class="hero-stage" bind:this={heroStageEl}>
-            <div class="hero-clip">
-              <video
-                class="hero-video"
-                bind:this={heroVideoEl}
-                src="{base}/hero-reel.mp4"
-                poster="{base}/hero-reel.jpg"
-                autoplay
-                muted
-                loop
-                playsinline
-                aria-hidden="true"
-              ></video>
-              <div class="hero-scrim"></div>
-            </div>
-          </div>
-        </div>
-
-        <div class="hero-steps" aria-hidden="true">
-          {#each t.hero.steps as step, i (step)}
-            <span
-              class="hero-step"
-              class:grad-text={i === t.hero.steps.length - 1}
-              style="--i: {i}">{step}</span
-            >
-          {/each}
-          <span class="hero-steps-sub">{t.hero.stepsSub}</span>
-        </div>
-
-        <button
-          class="hero-pause"
-          type="button"
-          aria-label={heroPaused ? t.hero.play : t.hero.pause}
-          onclick={toggleHeroVideo}
-        >
-          {#if heroPaused}
-            <svg viewBox="0 0 24 24" aria-hidden="true"
-              ><path d="M8 5.5v13l11-6.5z" /></svg
-            >
-          {:else}
-            <svg viewBox="0 0 24 24" aria-hidden="true"
-              ><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /></svg
-            >
-          {/if}
-        </button>
+      <div class="hero-media" aria-hidden="true">
+        <video
+          class="hero-video"
+          bind:this={heroVideoEl}
+          src="{base}/hero-reel.mp4"
+          poster="{base}/hero-reel.jpg"
+          autoplay
+          muted
+          loop
+          playsinline
+        ></video>
       </div>
+      <div class="hero-shade" aria-hidden="true"></div>
+
+      <div class="hero-content">
+        <!-- The brand name is the same in both languages -->
+        <h1 class="hero-title" lang="en">
+          <span class="hero-line"><span style="--i: 0">CAY’S</span></span>
+          <span class="hero-line"><span style="--i: 1">STUDIO</span></span>
+        </h1>
+        <p class="hero-tagline intro" style="--i: 2">{t.hero.tagline}</p>
+        <div class="hero-ctas intro" style="--i: 3">
+          <a class="btn btn--acid" href="#work" onclick={(e) => goTo('work', e)}
+            >{t.hero.cta1}</a
+          >
+          <a
+            class="btn btn--outline"
+            href="#contact"
+            onclick={(e) => goTo('contact', e)}>{t.hero.cta2}</a
+          >
+        </div>
+      </div>
+
+      <!-- A round sticker in the corner; its ring of text slowly spins -->
+      <div class="hero-badge" aria-hidden="true">
+        <svg class="badge-ring" viewBox="0 0 200 200">
+          <defs>
+            <path
+              id="badge-ring"
+              d="M100,100 m-72,0 a72,72 0 1,1 144,0 a72,72 0 1,1 -144,0"
+            />
+          </defs>
+          <text class="badge-text">
+            <textPath href="#badge-ring" textLength="448" lengthAdjust="spacing"
+              >CAY’S STUDIO ✦ {badge} ✦ CAY’S STUDIO ✦ {badge} ✦</textPath
+            >
+          </text>
+        </svg>
+        <svg class="badge-play" viewBox="0 0 24 24"
+          ><path d="M8 5.5v13l11-6.5z" /></svg
+        >
+      </div>
+
+      <button
+        class="hero-pause"
+        type="button"
+        aria-label={heroPaused ? t.hero.play : t.hero.pause}
+        onclick={toggleHeroVideo}
+      >
+        {#if heroPaused}
+          <svg viewBox="0 0 24 24" aria-hidden="true"
+            ><path d="M8 5.5v13l11-6.5z" /></svg
+          >
+        {:else}
+          <svg viewBox="0 0 24 24" aria-hidden="true"
+            ><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /></svg
+          >
+        {/if}
+      </button>
     </section>
+
+    <!-- ===== TAPES: two crossed strips of moving type (decorative) ===== -->
+    <div class="tapes" aria-hidden="true">
+      <div class="tape tape--pink" use:marquee={{ direction: 1, speed: 34 }}>
+        <div class="tape-track">
+          {#each tapeCopies as c (c)}
+            {#each [...t.services.items, ...t.services.items] as item, i (i)}
+              <span class="tape-item">{item}</span><span class="tape-star"
+                >✦</span
+              >
+            {/each}
+          {/each}
+        </div>
+      </div>
+      <div class="tape tape--acid" use:marquee={{ direction: -1, speed: 48 }}>
+        <div class="tape-track">
+          {#each tapeCopies as c (c)}
+            {#each [...t.hero.steps, ...t.hero.steps, ...t.hero.steps] as step, i (i)}
+              <span class="tape-item">{step}</span><span class="tape-star"
+                >✦</span
+              >
+            {/each}
+          {/each}
+        </div>
+      </div>
+    </div>
 
     <!-- ===== ABOUT ===== -->
     <section class="about" id="about">
@@ -650,7 +569,7 @@
           {#each words as word, i (i)}<span
               class="word"
               class:hl={word.hl}
-              style="--i: {i}; --g: {word.g}">{word.text}</span
+              style="--i: {i}">{word.text}</span
             >{lang.current === 'en' ? ' ' : ''}{/each}
         </p>
 
@@ -698,7 +617,7 @@
     <section class="work" id="work">
       <div class="wrap">
         <header class="section-head">
-          <p class="eyebrow" use:reveal>{t.work.label}</p>
+          <p class="eyebrow eyebrow--pink" use:reveal>{t.work.label}</p>
           <h2 class="h-section" use:reveal style="--reveal-delay: 80ms">
             {t.work.heading}
           </h2>
@@ -726,7 +645,7 @@
                       <span class="chapter-index"
                         >{pad(i + 1)} / {pad(work.length)}</span
                       >
-                      <span class="kicker-label">{project.label}</span>
+                      <span class="tag">{project.label}</span>
                     </p>
                     <h3 class="chapter-title">{project.title}</h3>
                   </div>
@@ -792,11 +711,9 @@
         <div class="work-more" use:reveal>
           <p>{t.work.more.body}</p>
           <a
-            class="btn btn--acid"
+            class="btn btn--ink"
             href="#contact"
-            use:magnetic
-            onclick={(e) => goTo('contact', e)}
-            >{t.work.more.cta}<span class="chev" aria-hidden="true">›</span></a
+            onclick={(e) => goTo('contact', e)}>{t.work.more.cta}</a
           >
         </div>
       </div>
@@ -806,7 +723,7 @@
     <section class="services" id="services">
       <div class="wrap">
         <header class="section-head">
-          <p class="eyebrow" use:reveal>{t.services.label}</p>
+          <p class="eyebrow eyebrow--cyan" use:reveal>{t.services.label}</p>
           <h2 class="h-section" use:reveal style="--reveal-delay: 80ms">
             {t.services.heading}
           </h2>
@@ -829,22 +746,6 @@
             </li>
           {/each}
         </ol>
-      </div>
-
-      <div class="service-float" bind:this={floatEl} aria-hidden="true">
-        <div class="service-float-inner" class:is-on={hoveredService >= 0}>
-          {#each serviceClips as clip, i (clip.src)}
-            <video
-              class:is-current={hoveredService === i}
-              src={asset(clip.preview)}
-              poster={asset(clip.poster)}
-              muted
-              loop
-              playsinline
-              preload="none"
-            ></video>
-          {/each}
-        </div>
       </div>
     </section>
 
@@ -897,13 +798,12 @@
 
     <!-- ===== CONTACT ===== -->
     <section class="contact" id="contact">
-      <div class="contact-glow" aria-hidden="true"></div>
       <div class="wrap contact-grid">
         <div>
-          <p class="eyebrow" use:reveal>{t.contact.label}</p>
+          <p class="eyebrow eyebrow--ink" use:reveal>{t.contact.label}</p>
           <h2 class="contact-title" use:reveal style="--reveal-delay: 80ms">
             <span>{t.contact.heading[0]}</span>
-            <span class="grad-text">{t.contact.heading[1]}</span>
+            <span class="contact-outline">{t.contact.heading[1]}</span>
           </h2>
           <p class="lead" use:reveal style="--reveal-delay: 160ms">
             {t.contact.body}
@@ -930,7 +830,7 @@
               <p class="result-heading" role="status">{result.heading}</p>
               <p class="result-body">{result.body}</p>
               <button
-                class="btn btn--glass"
+                class="btn btn--ink"
                 type="button"
                 onclick={() => (formState = 'idle')}>{result.again}</button
               >
@@ -969,7 +869,7 @@
               </div>
               <button
                 type="submit"
-                class="btn btn--acid btn--block"
+                class="btn btn--ink btn--block"
                 disabled={formState === 'submitting'}
               >
                 {#if formState === 'submitting'}
@@ -1029,7 +929,7 @@
           >
             <div class="case-bar">
               <p class="case-kicker">
-                <span class="kicker-label">{current.label}</span>
+                <span class="tag">{current.label}</span>
               </p>
               <button
                 class="case-close"
@@ -1095,6 +995,23 @@
 <style lang="scss">
   @use '$lib/styles' as *;
 
+  // Big condensed capitals: every headline on the page
+  @mixin display {
+    font-family: var(--font-condensed);
+    font-weight: 400;
+    font-synthesis: none;
+    line-height: 0.92;
+    letter-spacing: 0.005em;
+    text-transform: uppercase;
+
+    // The condensed face has no Chinese, so Chinese falls back to the
+    // system font: ask for its boldest weight, and more line height
+    &:lang(zh) {
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+  }
+
   /* ===== PAGE BASE ===== */
   // The site is dark only. `html body` outranks the template's cream `body`
   // rule in src/app.scss, so the light background can never win, whichever
@@ -1133,18 +1050,12 @@
 
   .studio {
     --gutter: clamp(1.25rem, 4vw, 3rem);
-    --track-display: -0.04em;
-    --track-heading: -0.025em;
+    // Height of the crossed tapes under the hero
+    --tapes-height: clamp(7rem, 13vw, 11rem);
     position: relative;
     overflow-x: clip;
     font-family: var(--font-sans);
     color: var(--color-fg);
-
-    // Chinese headlines read better without tight Latin tracking
-    &:lang(zh) {
-      --track-display: -0.01em;
-      --track-heading: 0em;
-    }
   }
 
   .wrap {
@@ -1155,49 +1066,74 @@
   }
 
   /* ===== SHARED TYPE & BUTTONS ===== */
-  // Section label: a short neon rule, then small spaced-out capitals
+  // Section label: a small tag stuck on at a slight angle
   .eyebrow {
-    display: flex;
-    align-items: center;
-    gap: 0.9rem;
-    margin-bottom: 1.5rem;
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    font-weight: 500;
-    line-height: 1.4;
-    letter-spacing: 0.24em;
+    display: inline-block;
+    margin-bottom: 1.75rem;
+    padding: 0.4em 0.7em 0.32em;
+    background: var(--tag-bg, var(--color-acid));
+    color: var(--tag-fg, var(--color-ink));
+    font-family: var(--font-condensed);
+    font-size: 1.0625rem;
+    line-height: 1;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: var(--color-fg-muted);
-
-    &::before {
-      content: '';
-      flex: none;
-      width: 2.5rem;
-      height: 1px;
-      background: var(--gradient-neon);
-    }
+    transform: rotate(-2deg);
 
     &:lang(zh) {
+      font-family: var(--font-sans);
+      font-size: 0.9375rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+    }
+  }
+
+  .eyebrow--pink {
+    --tag-bg: var(--color-neon-pink);
+  }
+
+  .eyebrow--cyan {
+    --tag-bg: var(--color-neon-cyan);
+  }
+
+  .eyebrow--ink {
+    --tag-bg: var(--color-ink);
+    --tag-fg: var(--color-acid);
+  }
+
+  // Project label: the same tag, in the project's accent colour
+  .tag {
+    display: inline-block;
+    padding: 0.42em 0.65em 0.34em;
+    background: var(--accent, var(--color-acid));
+    color: var(--color-ink);
+    font-family: var(--font-condensed);
+    font-size: 0.9375rem;
+    line-height: 1.1;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+
+    &:lang(zh) {
+      font-family: var(--font-sans);
       font-size: 0.8125rem;
-      letter-spacing: 0.3em;
+      font-weight: 700;
+      letter-spacing: 0.08em;
     }
   }
 
   .h-section {
-    max-width: 14em;
-    font-family: var(--font-display);
-    font-size: clamp(2.6rem, 6.4vw, 5.75rem);
-    font-weight: 700;
-    line-height: 1.02;
-    letter-spacing: var(--track-display);
+    @include display;
+    max-width: 15em;
+    font-size: clamp(3rem, 8.4vw, 8rem);
     text-wrap: balance;
   }
 
   .lead {
-    max-width: 38rem;
+    max-width: 36rem;
     margin-top: 1.5rem;
     font-size: clamp(1.125rem, 1.5vw, 1.375rem);
-    line-height: 1.5;
+    font-weight: 500;
+    line-height: 1.45;
     color: var(--color-fg-muted);
     text-wrap: pretty;
   }
@@ -1206,26 +1142,16 @@
     margin-bottom: clamp(3rem, 8vh, 5rem);
   }
 
-  .grad-text {
-    background: var(--gradient-neon);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    -webkit-box-decoration-break: clone;
-    box-decoration-break: clone;
-  }
-
   // CAY’S STUDIO in faint glass letters. A neon copy of the text (::after)
   // shows only through a soft circle of light at --mx / --my, --spot wide.
-  // (Filled glass rather than an outline: at this tight tracking the
-  // outlines of neighbouring letters would cross.)
   .wordmark {
     position: relative;
     display: block;
-    font-family: var(--font-display);
-    font-weight: 800;
-    line-height: 0.92;
-    letter-spacing: -0.05em;
+    font-family: var(--font-condensed);
+    font-weight: 400;
+    line-height: 0.9;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
     white-space: nowrap;
     color: transparent;
     background: linear-gradient(
@@ -1273,25 +1199,38 @@
     }
   }
 
+  // Square, loud buttons. On hover they hop up and left onto a hard shadow.
   .btn {
+    --shadow: var(--color-neon-pink);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.4rem;
+    gap: 0.5rem;
     min-height: 3.25rem;
-    padding: 0 1.6rem;
-    border-radius: var(--radius-pill);
-    font-family: var(--font-sans);
-    font-size: 1rem;
-    font-weight: 600;
-    letter-spacing: -0.01em;
+    padding: 0.1em 1.6rem 0;
+    border: 2px solid transparent;
+    font-family: var(--font-condensed);
+    font-size: 1.1875rem;
+    line-height: 1;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
     white-space: nowrap;
     cursor: pointer;
     transition:
-      background-color 0.4s var(--ease-out),
-      color 0.4s var(--ease-out),
-      box-shadow 0.5s var(--ease-out),
-      transform 0.6s var(--ease-out);
+      transform 0.25s var(--ease-out),
+      box-shadow 0.25s var(--ease-out),
+      background-color 0.25s ease,
+      color 0.25s ease;
+
+    &:hover {
+      transform: translate3d(-4px, -4px, 0);
+      box-shadow: 4px 4px 0 var(--shadow);
+    }
+
+    &:active {
+      transform: none;
+      box-shadow: none;
+    }
 
     &:focus-visible {
       outline: 2px solid var(--color-neon-cyan);
@@ -1301,40 +1240,48 @@
     &:hover .chev {
       transform: translateX(0.25rem);
     }
-  }
-
-  .btn--acid {
-    background: var(--color-acid);
-    color: var(--color-ink);
-
-    &:hover {
-      box-shadow: 0 0.75rem 2.5rem -0.5rem rgba(228, 255, 26, 0.5);
-    }
 
     &:disabled {
       opacity: 0.75;
       cursor: wait;
     }
+
+    &:lang(zh) {
+      padding-top: 0;
+      font-family: var(--font-sans);
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+    }
+  }
+
+  .btn--acid {
+    background: var(--color-acid);
+    color: var(--color-ink);
   }
 
   .btn--light {
+    --shadow: var(--accent, var(--color-acid));
     background: var(--color-fg);
     color: var(--color-ink);
+  }
+
+  .btn--outline {
+    --shadow: var(--color-acid);
+    border-color: var(--color-fg);
+    // A dark fill keeps the label clean over captions in the video
+    background: rgba(11, 11, 16, 0.55);
+    color: var(--color-fg);
 
     &:hover {
-      background: #fff;
-      box-shadow: 0 0.75rem 2.5rem -0.75rem rgba(255, 255, 255, 0.45);
+      background: var(--color-fg);
+      color: var(--color-ink);
     }
   }
 
-  .btn--glass {
-    background: rgba(255, 255, 255, 0.08);
-    color: var(--color-fg);
-    border: 1px solid var(--color-ink-line);
-
-    &:hover {
-      background: rgba(255, 255, 255, 0.14);
-    }
+  .btn--ink {
+    background: var(--color-ink);
+    color: var(--color-acid);
   }
 
   .btn--block {
@@ -1345,18 +1292,23 @@
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
-    font-size: 1rem;
-    font-weight: 500;
+    font-size: 0.875rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
     color: var(--color-neon-cyan);
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.3em;
 
-    &:hover .chev {
-      transform: translateX(0.25rem);
+    &:hover {
+      color: var(--color-acid);
     }
   }
 
   .chev {
     display: inline-block;
-    transition: transform 0.5s var(--ease-out);
+    transition: transform 0.3s var(--ease-out);
   }
 
   /* ===== NAV ===== */
@@ -1367,15 +1319,28 @@
     height: var(--nav-height);
     border-bottom: 1px solid transparent;
     transition:
-      background-color 0.5s ease,
-      border-color 0.5s ease;
-    animation: nav-in 1s var(--ease-out) 0.1s both;
+      background-color 0.3s ease,
+      border-color 0.3s ease;
+    animation: nav-in 0.8s var(--ease-out) 0.1s both;
+
+    // Over the hero video, a soft shade keeps the links readable
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 -2.5rem;
+      z-index: -1;
+      background: linear-gradient(180deg, rgba(11, 11, 16, 0.6), transparent);
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
 
     &.is-scrolled {
-      background: var(--glass-bg);
-      -webkit-backdrop-filter: var(--glass-filter);
-      backdrop-filter: var(--glass-filter);
-      border-bottom-color: var(--color-ink-hairline);
+      background: var(--color-ink);
+      border-bottom-color: var(--color-ink-line);
+
+      &::before {
+        opacity: 0;
+      }
     }
   }
 
@@ -1395,42 +1360,44 @@
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
     gap: 1rem;
+
+    // The links are hidden on phones, so only two columns remain
+    @include mobile {
+      grid-template-columns: 1fr auto;
+    }
   }
 
   .nav-logo {
     justify-self: start;
     display: inline-flex;
     align-items: center;
-    gap: 0.6rem;
-    font-family: var(--font-display);
-    font-size: 0.9375rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
+    padding-top: 0.1em;
+    font-family: var(--font-condensed);
+    font-size: 1.5rem;
+    line-height: 1;
+    letter-spacing: 0.02em;
     white-space: nowrap;
   }
 
   .nav-links {
     position: relative;
     display: flex;
-    gap: 0.125rem;
-    padding: 0.25rem;
-    border-radius: var(--radius-pill);
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid var(--color-ink-hairline);
+    gap: clamp(1.25rem, 2.4vw, 2.25rem);
 
     a {
       position: relative;
       z-index: 1;
-      padding: 0.4rem 0.9rem;
-      border-radius: var(--radius-pill);
+      padding: 0.5rem 0;
       font-size: 0.8125rem;
-      font-weight: 500;
-      color: var(--color-fg-muted);
-      transition: color 0.3s ease;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--color-fg);
+      transition: color 0.2s ease;
 
       &:hover,
       &.is-active {
-        color: var(--color-fg);
+        color: var(--color-acid);
       }
     }
 
@@ -1439,18 +1406,18 @@
     }
   }
 
+  // Bar that slides under the active link
   .nav-indicator {
     position: absolute;
-    top: 0.25rem;
-    bottom: 0.25rem;
+    bottom: 0.1rem;
     left: 0;
-    border-radius: var(--radius-pill);
-    background: rgba(255, 255, 255, 0.1);
+    height: 2px;
+    background: var(--color-acid);
     opacity: 0;
     transition:
-      transform 0.7s var(--ease-out),
-      width 0.7s var(--ease-out),
-      opacity 0.4s ease;
+      transform 0.5s var(--ease-out),
+      width 0.5s var(--ease-out),
+      opacity 0.3s ease;
 
     &.is-on {
       opacity: 1;
@@ -1461,7 +1428,7 @@
     justify-self: end;
     display: flex;
     align-items: center;
-    gap: 0.625rem;
+    gap: 0.75rem;
   }
 
   .lang {
@@ -1469,13 +1436,10 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     height: 2.25rem;
-    padding: 0.1875rem;
-    border-radius: var(--radius-pill);
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid var(--color-ink-hairline);
-    color: var(--color-fg-muted);
+    border: 1.5px solid var(--color-fg);
+    color: var(--color-fg);
     font-size: 0.75rem;
-    font-weight: 600;
+    font-weight: 700;
   }
 
   .lang-option {
@@ -1483,8 +1447,8 @@
     z-index: 1;
     display: grid;
     place-items: center;
-    min-width: 2.1rem;
-    transition: color 0.5s var(--ease-out);
+    min-width: 2.25rem;
+    transition: color 0.3s ease;
 
     &.is-on {
       color: var(--color-ink);
@@ -1493,13 +1457,10 @@
 
   .lang-thumb {
     position: absolute;
-    top: 0.1875rem;
-    bottom: 0.1875rem;
-    left: 0.1875rem;
-    width: calc(50% - 0.1875rem);
-    border-radius: var(--radius-pill);
+    inset: 0 auto 0 0;
+    width: 50%;
     background: var(--color-fg);
-    transition: transform 0.6s var(--ease-out);
+    transition: transform 0.35s var(--ease-out);
 
     &.is-zh {
       transform: translateX(100%);
@@ -1510,20 +1471,29 @@
     display: inline-flex;
     align-items: center;
     height: 2.25rem;
-    padding: 0 1rem;
-    border-radius: var(--radius-pill);
-    background: var(--color-fg);
+    padding: 0.1em 1rem 0;
+    background: var(--color-acid);
     color: var(--color-ink);
-    font-size: 0.8125rem;
-    font-weight: 600;
+    font-family: var(--font-condensed);
+    font-size: 1.0625rem;
+    line-height: 1;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
     white-space: nowrap;
     transition:
-      background-color 0.3s ease,
-      box-shadow 0.4s ease;
+      transform 0.25s var(--ease-out),
+      box-shadow 0.25s var(--ease-out);
 
     &:hover {
-      background: #fff;
-      box-shadow: 0 0 1.5rem rgba(255, 255, 255, 0.25);
+      transform: translate3d(-3px, -3px, 0);
+      box-shadow: 3px 3px 0 var(--color-neon-pink);
+    }
+
+    &:lang(zh) {
+      padding-top: 0;
+      font-family: var(--font-sans);
+      font-size: 0.875rem;
+      font-weight: 700;
     }
 
     @include mobile {
@@ -1536,21 +1506,18 @@
     position: relative;
     width: 2.25rem;
     height: 2.25rem;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid var(--color-ink-hairline);
+    border: 1.5px solid var(--color-fg);
 
     span {
       position: absolute;
-      left: 0.7rem;
-      right: 0.7rem;
-      height: 1.5px;
-      border-radius: 1px;
+      left: 0.55rem;
+      right: 0.55rem;
+      height: 2px;
       background: var(--color-fg);
-      transition: transform 0.5s var(--ease-out);
+      transition: transform 0.4s var(--ease-out);
 
       &:first-child {
-        top: calc(50% - 3.5px);
+        top: calc(50% - 4px);
       }
 
       &:last-child {
@@ -1559,11 +1526,11 @@
     }
 
     &.is-open span:first-child {
-      transform: translateY(2.75px) rotate(45deg);
+      transform: translateY(3px) rotate(45deg);
     }
 
     &.is-open span:last-child {
-      transform: translateY(-2.75px) rotate(-45deg);
+      transform: translateY(-3px) rotate(-45deg);
     }
 
     @include mobile {
@@ -1576,23 +1543,23 @@
     left: 0;
     right: 0;
     bottom: -1px;
-    height: 2px;
+    height: 3px;
     background: var(--gradient-neon);
     transform: scaleX(0);
     transform-origin: 0 50%;
     will-change: transform;
   }
 
+  // Phone menu: a full screen of yellow with huge links
   .menu {
     position: fixed;
     inset: 0;
     z-index: 90;
     display: flex;
     flex-direction: column;
-    padding: calc(var(--nav-height) + 2.5rem) var(--gutter) 2rem;
-    background: rgba(11, 11, 16, 0.92);
-    -webkit-backdrop-filter: var(--glass-filter);
-    backdrop-filter: var(--glass-filter);
+    padding: calc(var(--nav-height) + 2rem) var(--gutter) 2rem;
+    background: var(--color-acid);
+    color: var(--color-ink);
   }
 
   .menu-links {
@@ -1601,168 +1568,156 @@
     gap: 0.25rem;
 
     a {
-      font-family: var(--font-display);
-      font-size: clamp(2.5rem, 12vw, 3.75rem);
-      font-weight: 700;
-      line-height: 1.15;
-      letter-spacing: var(--track-display);
+      @include display;
+      font-size: clamp(3.5rem, 18vw, 6rem);
+      line-height: 0.95;
     }
   }
 
   .menu-foot {
     margin-top: auto;
     font-size: 0.875rem;
-    color: var(--color-fg-subtle);
+    font-weight: 600;
   }
 
   /* ===== HERO ===== */
+  // The reel fills the screen; the headline sits on top in huge yellow type.
   .hero {
     position: relative;
-    height: 290vh;
-
-    @include mobile {
-      height: 250vh;
-    }
-  }
-
-  .hero-sticky {
-    position: sticky;
-    top: 0;
-    height: 100vh;
+    isolation: isolate;
+    display: grid;
+    place-items: center;
+    // Short enough that the tapes below are fully on the first screen
+    height: calc(100svh - var(--tapes-height) * 0.5);
+    min-height: 34rem;
     overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding-top: calc(var(--nav-height) + clamp(2rem, 7vh, 5rem));
-
-    @include mobile {
-      padding-top: calc(var(--nav-height) + 2.25rem);
-    }
+    background: var(--color-ink);
   }
 
-  .hero-ambient {
+  // Leaving the hero pushes the video in a little (--p: 0 → 1)
+  .hero-media {
     position: absolute;
     inset: 0;
-    pointer-events: none;
-    background:
-      radial-gradient(45% 40% at 12% 8%, rgba(255, 46, 136, 0.14), transparent),
-      radial-gradient(40% 40% at 90% 15%, rgba(0, 229, 255, 0.1), transparent);
-    opacity: calc(1 - var(--p, 0) * 2);
-    will-change: opacity;
+    z-index: -2;
+    overflow: hidden;
+    transform: scale(calc(1 + var(--p, 0) * 0.12));
+    will-change: transform;
   }
 
-  .hero-head {
-    position: relative;
-    z-index: 1;
+  // The reel is a wall of four vertical videos. Where the screen is
+  // narrower than the reel, it pans slowly from side to side.
+  .hero-video {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: auto;
+    min-width: 100%;
+    height: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    animation: pan 28s ease-in-out infinite alternate;
+  }
+
+  @keyframes pan {
+    to {
+      transform: translate3d(calc(100vw - 100%), 0, 0);
+    }
+  }
+
+  .hero-shade {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    // Darkest in the middle, where the headline sits over the
+    // videos' own captions; the edges stay bright
+    background:
+      radial-gradient(
+        ellipse 60% 55% at 50% 62%,
+        rgba(11, 11, 16, 0.78),
+        rgba(11, 11, 16, 0.3) 60%,
+        rgba(11, 11, 16, 0) 100%
+      ),
+      linear-gradient(
+        180deg,
+        rgba(11, 11, 16, 0.5),
+        rgba(11, 11, 16, 0.12) 28%,
+        rgba(11, 11, 16, 0.25) 62%,
+        rgba(11, 11, 16, 0.85)
+      ),
+      rgba(11, 11, 16, 0.2);
+    pointer-events: none;
+  }
+
+  .hero-content {
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 0 var(--gutter);
+    padding: var(--nav-height) var(--gutter) clamp(3rem, 8vh, 5rem);
     text-align: center;
-    transform-origin: 50% 0;
-    opacity: calc(1 - var(--p, 0) * 4.5);
-    transform: translate3d(0, calc(var(--p, 0) * -9rem), 0)
-      scale(calc(1 - var(--p, 0) * 0.3));
+    opacity: calc(1 - var(--p, 0) * 1.8);
+    transform: translate3d(0, calc(var(--p, 0) * -14vh), 0);
     will-change: transform, opacity;
-
-    &.is-past {
-      pointer-events: none;
-    }
   }
 
-  // Small spaced-out capitals between two hairlines that fade outward
-  .hero-eyebrow {
-    display: flex;
-    align-items: center;
-    gap: 1.1rem;
-    margin-bottom: clamp(1rem, 2.6vh, 1.75rem);
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    font-weight: 500;
-    line-height: 1.4;
-    letter-spacing: 0.34em;
-    text-transform: uppercase;
-    color: var(--color-fg-muted);
-
-    // Letter-spacing also trails the last letter; this centres the text
-    text-indent: 0.34em;
-
-    &::before,
-    &::after {
-      content: '';
-      flex: none;
-      width: clamp(2rem, 5vw, 4rem);
-      height: 1px;
-    }
-
-    &::before {
-      background: linear-gradient(90deg, transparent, var(--color-neon-pink));
-    }
-
-    &::after {
-      background: linear-gradient(90deg, var(--color-neon-cyan), transparent);
-    }
-
-    &:lang(zh) {
-      font-size: 0.8125rem;
-    }
-  }
-
+  // One line across the screen ("CAY'S STUDIO" is about 5em wide in
+  // Anton); on phones the two words stack and grow
   .hero-title {
-    font-size: clamp(2.75rem, min(14.2vw, 24vh), 13.5rem);
-  }
+    @include display;
+    font-size: min(calc((100vw - 2 * var(--gutter)) / 5.2), 28vh, 16rem);
+    line-height: 0.86;
+    color: var(--color-acid);
+    text-shadow: 0 0.04em 0.3em rgba(0, 0, 0, 0.25);
 
-  // The wordmark is glass at first; a neon light then sweeps in from the
-  // left and settles across the middle, and follows the pointer after that
-  // (use:spotlight in src/lib/actions/motion.js).
-  .hero-mark {
-    --glass-top: 0.2;
-    --glass-bottom: 0.05;
-    --spot: 30rem;
-    animation: mark-in 1.8s var(--ease-out) 0.1s both;
-
-    // No pointer on touch screens: keep the whole gradient lit
-    @media (hover: none) {
-      &::after {
-        -webkit-mask-image: none;
-        mask-image: none;
-      }
+    @include mobile {
+      font-size: calc((100vw - 2 * var(--gutter)) / 2.7);
     }
   }
 
-  // The letters fade up and draw together, like a film title card
-  @keyframes mark-in {
+  // Each word jumps up out of its own mask on load
+  .hero-line {
+    display: inline-block;
+    overflow: hidden;
+    padding: 0.06em 0.05em 0.02em;
+    margin: -0.06em -0.05em -0.02em;
+
+    @include mobile {
+      display: block;
+    }
+
+    > span {
+      display: inline-block;
+      animation: rise 0.9s cubic-bezier(0.34, 1.36, 0.64, 1) both;
+      animation-delay: calc(0.15s + var(--i) * 0.12s);
+    }
+  }
+
+  @keyframes rise {
     from {
-      opacity: 0;
-      letter-spacing: -0.01em;
-      transform: translate3d(0, 0.1em, 0);
+      transform: translate3d(0, 105%, 0) rotate(5deg);
     }
   }
 
   .hero-tagline {
     max-width: 26em;
-    margin-top: clamp(1rem, 2.4vh, 1.5rem);
-    font-family: var(--font-display);
-    font-size: clamp(1.2rem, 2.3vw, 2.1rem);
-    font-weight: 600;
+    margin-top: clamp(1rem, 2.6vh, 1.75rem);
+    font-size: clamp(1.35rem, 2.4vw, 2.25rem);
+    font-weight: 700;
     line-height: 1.2;
-    letter-spacing: var(--track-heading);
     text-wrap: balance;
-    color: var(--color-fg);
+    text-shadow: 0 1px 1rem rgba(0, 0, 0, 0.4);
   }
 
   .hero-ctas {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
     justify-content: center;
-    gap: 1rem 1.75rem;
-    margin-top: clamp(1.25rem, 3vh, 2rem);
+    gap: 1rem;
+    margin-top: clamp(1.5rem, 3.5vh, 2.25rem);
   }
 
   .intro {
-    animation: fade-up 1.2s var(--ease-out) both;
-    animation-delay: calc(0.25s + var(--i, 0) * 0.09s);
+    animation: fade-up 0.9s var(--ease-out) both;
+    animation-delay: calc(0.2s + var(--i, 0) * 0.1s);
   }
 
   @keyframes fade-up {
@@ -1772,169 +1727,80 @@
     }
   }
 
-  .hero-slot {
-    flex: none;
-    width: min(80rem, calc(100vw - 2 * var(--gutter)));
-    height: 0;
-    margin-top: clamp(2rem, 5vh, 3rem);
-  }
-
-  .hero-media {
+  // The corner sticker sits above where the tapes cross the hero's edge
+  .hero-badge {
     position: absolute;
-    inset: 0;
-    z-index: 2;
-    pointer-events: none;
-    animation: stage-in 1.6s var(--ease-out) 0.5s both;
+    right: var(--gutter);
+    bottom: clamp(6rem, 15vh, 9rem);
+    display: grid;
+    place-items: center;
+    width: clamp(6.5rem, 10vw, 9.5rem);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--color-neon-pink);
+    animation: badge-in 0.9s cubic-bezier(0.34, 1.36, 0.64, 1) 0.8s both;
+
+    // Lower down on phones, clear of the buttons
+    @include mobile {
+      bottom: calc(var(--tapes-height) * 0.5 + 1.25rem);
+    }
   }
 
-  @keyframes stage-in {
+  @keyframes badge-in {
     from {
       opacity: 0;
-      transform: translate3d(0, 6vh, 0);
+      transform: scale(0.3) rotate(-120deg);
     }
   }
 
-  // Before the first frame (and without JavaScript) the frame sits at the
-  // CSS estimates --t0 / --s0; the scroll engine then takes over.
-  .hero-stage,
-  .hero-halo {
+  .badge-ring {
     position: absolute;
     inset: 0;
-    transform-origin: 50% 0;
-    transform: translate3d(0, var(--t0, 56vh), 0) scale(var(--s0, 0.89));
-    will-change: transform;
-  }
-
-  // Soft glows behind the frame. Many-stop gradients fade out as smoothly as
-  // a blur filter would, without re-blurring a huge layer while it moves.
-  .hero-halo::before {
-    content: '';
-    position: absolute;
-    inset: -12% -8% 36%;
-    background:
-      radial-gradient(
-        34% 46% at 26% 52%,
-        rgba(255, 46, 136, 0.42),
-        rgba(255, 46, 136, 0.24) 30%,
-        rgba(255, 46, 136, 0.08) 60%,
-        transparent
-      ),
-      radial-gradient(
-        34% 46% at 74% 46%,
-        rgba(0, 229, 255, 0.34),
-        rgba(0, 229, 255, 0.18) 30%,
-        rgba(0, 229, 255, 0.06) 60%,
-        transparent
-      );
-  }
-
-  .hero-stage {
-    border-radius: var(--radius, 28px);
-  }
-
-  .hero-clip {
-    position: absolute;
-    inset: 0;
-    overflow: hidden;
-    isolation: isolate;
-    border-radius: inherit;
-    background: var(--color-ink-raised);
-
-    // Hairline edge while framed
-    &::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      border-radius: inherit;
-      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
-      opacity: calc(1 - var(--p, 0) * 3);
-      pointer-events: none;
-    }
-  }
-
-  .hero-video {
-    display: block;
     width: 100%;
     height: 100%;
-    object-fit: cover;
-    transform: scale(1.14);
-    will-change: transform;
+    animation: spin 16s linear infinite;
   }
 
-  .hero-scrim {
-    position: absolute;
-    inset: 0;
-    background:
-      radial-gradient(
-        ellipse 70% 60% at 50% 50%,
-        rgba(11, 11, 16, 0.66),
-        rgba(11, 11, 16, 0.3)
-      ),
-      linear-gradient(180deg, transparent 55%, rgba(11, 11, 16, 0.75));
-    opacity: clamp(0, calc((var(--p, 0) - 0.38) * 7), 1);
-    will-change: opacity;
-  }
+  .badge-text {
+    fill: var(--color-ink);
+    font-family: var(--font-condensed);
+    font-size: 21px;
+    letter-spacing: 0.04em;
 
-  .hero-steps {
-    position: absolute;
-    inset: 0;
-    z-index: 3;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: var(--nav-height) var(--gutter) 0;
-    text-align: center;
-    pointer-events: none;
-  }
-
-  // Each word fades in over its own slice of the hero's scroll progress
-  .hero-step {
-    --s: clamp(0, calc((var(--p, 0) - 0.5 - var(--i) * 0.085) / 0.07), 1);
-    display: block;
-    font-family: var(--font-display);
-    font-size: clamp(3rem, 9.5vw, 8.5rem);
-    font-weight: 700;
-    line-height: 1;
-    letter-spacing: var(--track-display);
-    opacity: var(--s);
-    transform: translate3d(0, calc((1 - var(--s)) * 2.5rem), 0)
-      scale(calc(0.94 + var(--s) * 0.06));
-    will-change: transform, opacity;
-
-    @include mobile {
-      font-size: clamp(3rem, 15vw, 4.5rem);
+    // Latin stays in Anton; the Chinese falls through to PingFang.
+    // Small enough that both fit round the ring without squeezing.
+    &:lang(zh) {
+      font-size: 18px;
+      font-weight: 600;
+      font-synthesis: none;
     }
   }
 
-  .hero-steps-sub {
-    --s: clamp(0, calc((var(--p, 0) - 0.86) / 0.06), 1);
-    margin-top: clamp(1.25rem, 3vh, 2rem);
-    font-size: clamp(1.05rem, 1.6vw, 1.375rem);
-    font-weight: 500;
-    color: rgba(242, 242, 247, 0.85);
-    opacity: var(--s);
-    transform: translate3d(0, calc((1 - var(--s)) * 1rem), 0);
-    will-change: transform, opacity;
+  .badge-play {
+    width: 30%;
+    height: 30%;
+    margin-left: 4%;
+    fill: var(--color-ink);
   }
 
   .hero-pause {
     position: absolute;
-    right: calc(max((100vw - 80rem) / 2, var(--gutter)) + 1rem);
-    bottom: clamp(1rem, 3vh, 1.75rem);
-    z-index: 4;
+    left: var(--gutter);
+    bottom: clamp(6rem, 15vh, 9rem);
     display: grid;
     place-items: center;
     width: 2.75rem;
     height: 2.75rem;
-    border-radius: 50%;
+    border: 1.5px solid var(--color-fg);
+    background: rgba(11, 11, 16, 0.4);
     color: var(--color-fg);
-    background: rgba(11, 11, 16, 0.6);
-    border: 1px solid var(--color-ink-line);
-    transition: background-color 0.3s ease;
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease;
 
     &:hover {
-      background: rgba(11, 11, 16, 0.85);
+      background: var(--color-fg);
+      color: var(--color-ink);
     }
 
     &:focus-visible {
@@ -1949,34 +1815,87 @@
     }
   }
 
+  /* ===== TAPES ===== */
+  // Two strips of moving type, crossed like tape over the hero's lower edge
+  .tapes {
+    position: relative;
+    z-index: 3;
+    height: var(--tapes-height);
+    margin-top: calc(var(--tapes-height) * -0.5);
+    pointer-events: none;
+  }
+
+  .tape {
+    position: absolute;
+    top: 50%;
+    left: -10vw;
+    width: 120vw;
+    overflow: hidden;
+    padding: 0.5em 0 0.4em;
+    font-family: var(--font-condensed);
+    font-size: clamp(1.75rem, 3.6vw, 3.25rem);
+    line-height: 1;
+    text-transform: uppercase;
+    color: var(--color-ink);
+    box-shadow: 0 0.75rem 2rem -0.75rem rgba(0, 0, 0, 0.6);
+
+    &:lang(zh) {
+      font-family: var(--font-sans);
+      font-weight: 900;
+    }
+  }
+
+  .tape--pink {
+    background: var(--color-neon-pink);
+    transform: translateY(-50%) rotate(2.5deg);
+  }
+
+  .tape--acid {
+    background: var(--color-acid);
+    transform: translateY(-50%) rotate(-2.5deg);
+  }
+
+  .tape-track {
+    display: flex;
+    align-items: center;
+    width: max-content;
+    will-change: transform;
+  }
+
+  .tape-item {
+    padding: 0 0.55em;
+    white-space: nowrap;
+  }
+
+  .tape-star {
+    font-size: 0.6em;
+  }
+
   /* ===== ABOUT ===== */
   .about {
     position: relative;
-    padding: clamp(7rem, 18vh, 12rem) 0 clamp(5rem, 12vh, 8rem);
+    padding: clamp(6rem, 16vh, 10rem) 0 clamp(4rem, 10vh, 7rem);
   }
 
   .manifesto {
-    max-width: 22em;
-    font-family: var(--font-display);
-    font-size: clamp(1.9rem, 4.5vw, 4.1rem);
-    font-weight: 600;
-    line-height: 1.16;
-    letter-spacing: var(--track-heading);
+    @include display;
+    max-width: 17em;
+    font-size: clamp(2.6rem, 6.4vw, 6.25rem);
+    line-height: 0.96;
+
+    &:lang(zh) {
+      max-width: 14em;
+      line-height: 1.2;
+    }
   }
 
   // Words light up one after another as the paragraph scrolls up.
   // Without JavaScript --p is missing, and the fallback of 1 shows them all.
   .word {
-    opacity: clamp(0.14, calc(var(--p, 1) * var(--n) * 1.2 - var(--i)), 1);
+    opacity: clamp(0.16, calc(var(--p, 1) * var(--n) * 1.2 - var(--i)), 1);
 
-    // The gradient flows along the highlighted phrase (--g = 0 → 1)
     &.hl {
-      background: var(--gradient-neon);
-      background-size: 400% 100%;
-      background-position: calc(var(--g) * 100%) 0;
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
+      color: var(--color-acid);
     }
   }
 
@@ -1984,35 +1903,40 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: clamp(1.5rem, 3vw, 3rem);
-    margin-top: clamp(4.5rem, 12vh, 8rem);
+    margin-top: clamp(4rem, 10vh, 7rem);
 
     @include mobile {
       grid-template-columns: minmax(0, 1fr);
     }
   }
 
+  // Each number in its own neon colour
   .stat {
-    padding-top: 1.75rem;
-    border-top: 1px solid var(--color-ink-line);
+    --stat: var(--color-acid);
+
+    &:nth-child(2) {
+      --stat: var(--color-neon-pink);
+    }
+
+    &:nth-child(3) {
+      --stat: var(--color-neon-cyan);
+    }
   }
 
   .stat-value {
-    font-family: var(--font-display);
-    font-size: clamp(3.25rem, 7vw, 6.25rem);
-    font-weight: 700;
-    line-height: 1;
-    letter-spacing: -0.045em;
+    padding-bottom: 0.25em;
+    border-bottom: 1px solid var(--color-ink-line);
+    font-family: var(--font-condensed);
+    font-size: clamp(4.5rem, 10vw, 9rem);
+    line-height: 0.9;
     font-variant-numeric: tabular-nums;
-    background: linear-gradient(180deg, #fff 35%, #9d9db0);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+    color: var(--stat);
   }
 
   .stat-label {
-    margin-top: 0.875rem;
+    margin-top: 0.9rem;
     font-size: 1rem;
-    color: var(--color-fg-muted);
+    font-weight: 600;
   }
 
   /* ===== FILM STRIP ===== */
@@ -2053,7 +1977,7 @@
     width: clamp(7.5rem, 12vw, 11.5rem);
     aspect-ratio: 9 / 16;
     overflow: hidden;
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-sm);
     background: var(--color-ink-raised);
 
     img {
@@ -2121,14 +2045,12 @@
     isolation: isolate;
     border-radius: var(--radius-lg);
     border: 1px solid var(--color-ink-hairline);
+    // A thick strip of the project's colour on top, so the stacked cards
+    // show a band of yellow, pink and cyan edges
+    border-top: 6px solid var(--accent);
     background:
       radial-gradient(60% 70% at 100% 100%, var(--accent-glow), transparent),
-      linear-gradient(
-        155deg,
-        var(--color-ink-elevated),
-        var(--color-ink-raised) 50%,
-        #101016
-      );
+      var(--color-ink-raised);
     box-shadow: 0 -1.5rem 4rem -2rem rgba(0, 0, 0, 0.7);
     // --q (0 → 1) is how far the next card has slid over this one
     transform: scale(calc(1 - var(--q, 0) * 0.06));
@@ -2169,67 +2091,32 @@
     gap: clamp(1.25rem, 4vw, 4rem);
   }
 
-  // Project labels speak like the section labels: small spaced-out
-  // capitals, after a short rule in the project's accent colour
   .chapter-kicker,
   .case-kicker {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem 1rem;
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    font-weight: 500;
-    line-height: 1.4;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    color: var(--color-fg-muted);
-
-    &:lang(zh) {
-      font-size: 0.8125rem;
-    }
-
-    @include mobile {
-      font-size: 0.6875rem;
-      letter-spacing: 0.12em;
-    }
-  }
-
-  .kicker-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.9rem;
-
-    &::before {
-      content: '';
-      flex: none;
-      width: 1.75rem;
-      height: 1px;
-      background: var(--accent);
-    }
-
-    @include mobile {
-      gap: 0.6rem;
-
-      &::before {
-        width: 1rem;
-      }
-    }
+    gap: 0.5rem 0.9rem;
   }
 
   .chapter-index {
-    letter-spacing: 0.08em;
-    color: var(--color-fg-subtle);
+    padding-top: 0.1em;
+    font-family: var(--font-condensed);
+    font-size: 1.25rem;
+    line-height: 1;
+    letter-spacing: 0.04em;
+    color: var(--accent);
   }
 
   .chapter-title {
-    margin-top: 1rem;
-    font-family: var(--font-display);
-    font-size: clamp(2.1rem, 4.2vw, 4rem);
-    font-weight: 700;
-    line-height: 1.02;
-    letter-spacing: var(--track-display);
+    @include display;
+    margin-top: 1.25rem;
+    font-size: clamp(2.75rem, 5.4vw, 5.5rem);
     text-wrap: balance;
+
+    &:lang(zh) {
+      line-height: 1.1;
+    }
   }
 
   .chapter-desc {
@@ -2253,8 +2140,10 @@
   }
 
   .chapter-count {
-    font-size: 0.8125rem;
-    font-weight: 500;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
     color: var(--color-fg-subtle);
   }
 
@@ -2282,18 +2171,16 @@
     aspect-ratio: 9 / 16;
     overflow: hidden;
     isolation: isolate;
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-sm);
     background: var(--color-ink);
     color: inherit;
     cursor: pointer;
-    box-shadow:
-      0 1.5rem 3rem -1.5rem rgba(0, 0, 0, 0.8),
-      0 0 0 1px rgba(255, 255, 255, 0.08);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
     // Every second clip sits a little lower, for rhythm
     transform: translate3d(0, calc(var(--offset) * 6%), 0);
     transition:
-      transform 0.8s var(--ease-out),
-      box-shadow 0.6s ease;
+      transform 0.3s var(--ease-out),
+      box-shadow 0.3s var(--ease-out);
 
     video {
       display: block;
@@ -2304,11 +2191,8 @@
     }
 
     &:hover {
-      transform: translate3d(0, calc(var(--offset) * 6% - 0.5rem), 0);
-      box-shadow:
-        0 2rem 4rem -1.5rem rgba(0, 0, 0, 0.9),
-        0 0 0 1px var(--accent),
-        0 0 2.5rem -0.5rem var(--accent-glow);
+      transform: translate3d(-6px, calc(var(--offset) * 6% - 6px), 0);
+      box-shadow: 8px 8px 0 var(--accent);
 
       video {
         transform: scale(1.05);
@@ -2339,15 +2223,13 @@
     place-items: center;
     width: 2.25rem;
     height: 2.25rem;
-    border-radius: 50%;
-    background: rgba(11, 11, 16, 0.55);
-    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: var(--accent);
 
     svg {
       width: 0.9rem;
       height: 0.9rem;
       margin-left: 2px;
-      fill: var(--color-fg);
+      fill: var(--color-ink);
     }
   }
 
@@ -2367,7 +2249,6 @@
       grid-template-rows: auto minmax(0, 1fr);
       gap: 1.25rem;
       padding: 1.25rem;
-      border-radius: 1.5rem;
     }
 
     .chapter-info,
@@ -2380,8 +2261,8 @@
     }
 
     .chapter-title {
-      margin-top: 0.6rem;
-      font-size: 2rem;
+      margin-top: 0.75rem;
+      font-size: 2.6rem;
     }
 
     .chapter-desc {
@@ -2441,6 +2322,7 @@
     }
   }
 
+  // "Want to see work in your category?": a block of pink
   .work-more {
     display: flex;
     align-items: center;
@@ -2449,21 +2331,19 @@
     margin-top: clamp(4rem, 12vh, 7rem);
     padding: clamp(1.75rem, 3.5vw, 3rem);
     border-radius: var(--radius-lg);
-    border: 1px solid var(--color-ink-hairline);
-    background:
-      radial-gradient(
-        80% 140% at 0% 0%,
-        rgba(255, 46, 136, 0.12),
-        transparent 60%
-      ),
-      rgba(255, 255, 255, 0.03);
+    background: var(--color-neon-pink);
+    color: var(--color-ink);
 
     p {
-      max-width: 36rem;
-      font-size: clamp(1.125rem, 1.8vw, 1.5rem);
-      font-weight: 500;
-      line-height: 1.4;
-      letter-spacing: -0.015em;
+      max-width: 38rem;
+      font-size: clamp(1.25rem, 2vw, 1.75rem);
+      font-weight: 700;
+      line-height: 1.3;
+      letter-spacing: -0.01em;
+    }
+
+    .btn {
+      --shadow: var(--color-fg);
     }
 
     @include mobile {
@@ -2480,112 +2360,65 @@
   }
 
   .service-list {
+    --row-pad: clamp(0.75rem, 1.5vw, 1.25rem);
     position: relative;
-    z-index: 2;
+    z-index: 1;
+    margin: 0 calc(-1 * var(--row-pad));
     list-style: none;
-    border-top: 1px solid var(--color-ink-hairline);
+    border-top: 1px solid var(--color-ink-line);
   }
 
   .service {
     position: relative;
+    isolation: isolate;
     display: flex;
     align-items: baseline;
     gap: clamp(1rem, 3vw, 2.5rem);
-    padding: clamp(1.25rem, 3.2vh, 2.25rem) 0;
-    border-bottom: 1px solid var(--color-ink-hairline);
+    padding: clamp(1rem, 2.6vh, 1.75rem) var(--row-pad);
+    border-bottom: 1px solid var(--color-ink-line);
+    transition: color 0.25s ease;
 
-    // Neon underline that sweeps in on hover
-    &::after {
+    // A block of yellow rises behind the hovered row
+    &::before {
       content: '';
       position: absolute;
-      left: 0;
-      right: 0;
-      bottom: -1px;
-      height: 1px;
-      background: var(--gradient-neon);
-      transform: scaleX(0);
-      transform-origin: 0 50%;
-      transition: transform 1s var(--ease-out);
+      inset: 0;
+      z-index: -1;
+      background: var(--color-acid);
+      transform: scaleY(0);
+      transform-origin: 50% 100%;
+      transition: transform 0.35s var(--ease-out);
     }
 
-    &.is-hover::after {
-      transform: scaleX(1);
+    &.is-hover {
+      color: var(--color-ink);
+
+      &::before {
+        transform: scaleY(1);
+      }
     }
   }
 
   .service-index {
     min-width: 2ch;
-    font-family: var(--font-mono);
-    font-size: 0.8125rem;
-    color: var(--color-fg-subtle);
+    font-family: var(--font-condensed);
+    font-size: 1.25rem;
+    color: var(--color-neon-cyan);
+    transition: color 0.25s ease;
+
+    .is-hover & {
+      color: var(--color-ink);
+    }
   }
 
   .service-name {
-    font-family: var(--font-display);
-    font-size: clamp(1.85rem, 5.4vw, 4.75rem);
-    font-weight: 700;
-    line-height: 1.04;
-    letter-spacing: var(--track-display);
-    transition:
-      transform 0.8s var(--ease-out),
-      opacity 0.6s ease;
-  }
+    @include display;
+    font-size: clamp(2.4rem, 7vw, 6.5rem);
+    line-height: 0.95;
+    transition: transform 0.5s var(--ease-out);
 
-  .service.is-hover .service-name {
-    transform: translate3d(0.75rem, 0, 0);
-  }
-
-  @media (hover: hover) {
-    .service-list:hover .service:not(.is-hover) .service-name {
-      opacity: 0.32;
-    }
-  }
-
-  .service-float {
-    position: fixed;
-    left: 0;
-    top: 0;
-    z-index: 1;
-    width: clamp(11rem, 15vw, 15rem);
-    aspect-ratio: 9 / 16;
-    pointer-events: none;
-    will-change: transform;
-
-    @media (hover: none) {
-      display: none;
-    }
-  }
-
-  .service-float-inner {
-    position: absolute;
-    inset: 0;
-    translate: -50% -50%;
-    overflow: hidden;
-    border-radius: var(--radius-md);
-    box-shadow: 0 2rem 4rem -1rem rgba(0, 0, 0, 0.7);
-    opacity: 0;
-    transform: scale(0.6);
-    transition:
-      opacity 0.4s ease,
-      transform 0.7s var(--ease-out);
-
-    &.is-on {
-      opacity: 1;
-      transform: scale(1);
-    }
-
-    video {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      opacity: 0;
-      transition: opacity 0.4s ease;
-
-      &.is-current {
-        opacity: 1;
-      }
+    .is-hover & {
+      transform: translate3d(0.75rem, 0, 0);
     }
   }
 
@@ -2605,13 +2438,29 @@
     }
   }
 
+  // Each portrait gets a neon shadow in turn: yellow, pink, cyan
+  .member {
+    --member: var(--color-acid);
+
+    &:nth-child(3n + 2) {
+      --member: var(--color-neon-pink);
+    }
+
+    &:nth-child(3n) {
+      --member: var(--color-neon-cyan);
+    }
+  }
+
   .member-photo {
     position: relative;
     aspect-ratio: 3 / 4;
     overflow: hidden;
     isolation: isolate;
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-sm);
     background: var(--color-ink-raised);
+    transition:
+      transform 0.3s var(--ease-out),
+      box-shadow 0.3s var(--ease-out);
 
     // Black and white until hovered; --zoom is each photo's tuned crop
     img {
@@ -2621,23 +2470,19 @@
       transform: scale(var(--zoom, 1));
       filter: grayscale(1) contrast(1.05) brightness(0.92);
       transition:
-        filter 0.9s var(--ease-out),
-        transform 1.4s var(--ease-out);
-    }
-
-    &::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      border-radius: inherit;
-      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-      pointer-events: none;
+        filter 0.6s var(--ease-out),
+        transform 1.2s var(--ease-out);
     }
   }
 
-  .member:hover .member-photo img {
-    filter: none;
-    transform: scale(calc(var(--zoom, 1) * 1.04));
+  .member:hover .member-photo {
+    transform: translate3d(-6px, -6px, 0);
+    box-shadow: 6px 6px 0 var(--member);
+
+    img {
+      filter: none;
+      transform: scale(calc(var(--zoom, 1) * 1.04));
+    }
   }
 
   // Touch screens have no hover: bloom into color as each card arrives
@@ -2661,15 +2506,17 @@
   }
 
   .member-name {
-    font-family: var(--font-display);
-    font-size: clamp(1.125rem, 1.6vw, 1.5rem);
-    font-weight: 600;
-    line-height: 1.2;
-    letter-spacing: -0.02em;
+    @include display;
+    font-size: clamp(1.5rem, 2.2vw, 2.125rem);
+    line-height: 1;
+
+    &:lang(zh) {
+      line-height: 1.1;
+    }
   }
 
   .member-role {
-    margin-top: 0.3rem;
+    margin-top: 0.4rem;
     font-size: 0.9375rem;
     line-height: 1.4;
     color: var(--color-fg-muted);
@@ -2679,53 +2526,42 @@
     flex: none;
     display: inline-flex;
     align-items: center;
-    padding: 0.45rem 0.85rem;
-    border-radius: var(--radius-pill);
-    border: 1px solid var(--color-ink-line);
-    font-size: 0.8125rem;
-    font-weight: 500;
+    padding: 0.5rem 0.75rem;
+    border: 1.5px solid var(--color-fg);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
     white-space: nowrap;
     transition:
-      background-color 0.3s ease,
-      color 0.3s ease,
-      border-color 0.3s ease;
+      background-color 0.2s ease,
+      color 0.2s ease,
+      border-color 0.2s ease;
 
     &:hover {
-      background: var(--color-fg);
-      border-color: var(--color-fg);
+      background: var(--member);
+      border-color: var(--member);
       color: var(--color-ink);
     }
   }
 
   /* ===== CONTACT ===== */
+  // The closing call: one big block of yellow
   .contact {
     position: relative;
-    isolation: isolate;
-    padding: clamp(6rem, 14vh, 10rem) 0 clamp(5rem, 12vh, 8rem);
-  }
+    padding: clamp(6rem, 14vh, 9rem) 0;
+    background: var(--color-acid);
+    color: var(--color-ink);
 
-  .contact-glow {
-    position: absolute;
-    z-index: -1;
-    left: 50%;
-    top: 35%;
-    width: min(70rem, 120vw);
-    aspect-ratio: 1.6;
-    translate: -50% -50%;
-    background:
-      radial-gradient(closest-side, rgba(255, 46, 136, 0.15), transparent),
-      radial-gradient(
-        closest-side at 72% 60%,
-        rgba(0, 229, 255, 0.12),
-        transparent
-      );
-    pointer-events: none;
+    .lead {
+      color: rgba(11, 11, 16, 0.75);
+    }
   }
 
   .contact-grid {
     display: grid;
     grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-    align-items: start;
+    align-items: center;
     gap: clamp(2.5rem, 6vw, 6rem);
 
     @include mobile {
@@ -2734,26 +2570,30 @@
   }
 
   .contact-title {
-    font-family: var(--font-display);
-    font-size: clamp(2.8rem, 6.6vw, 6.25rem);
-    font-weight: 700;
-    line-height: 0.98;
-    letter-spacing: var(--track-display);
+    @include display;
+    font-size: clamp(3.5rem, 9vw, 8.5rem);
+    line-height: 0.9;
+
+    &:lang(zh) {
+      line-height: 1.12;
+    }
 
     span {
       display: block;
     }
   }
 
+  // Second line in outline letters
+  .contact-outline {
+    color: transparent;
+    -webkit-text-stroke: clamp(1.5px, 0.18vw, 3px) var(--color-ink);
+  }
+
   .contact-card {
     display: flex;
     flex-direction: column;
     justify-content: center;
-    min-height: 25rem;
-    padding: clamp(1.5rem, 3vw, 2.5rem);
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--color-ink-hairline);
-    background: rgba(255, 255, 255, 0.04);
+    min-height: 22rem;
   }
 
   .contact-form {
@@ -2772,31 +2612,32 @@
       display: block;
       width: 100%;
       padding: 1.55rem 1rem 0.6rem;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--color-ink-line);
-      background: rgba(255, 255, 255, 0.04);
-      color: var(--color-fg);
+      border: 2px solid var(--color-ink);
+      border-radius: 0;
+      background: transparent;
+      color: var(--color-ink);
       font: inherit;
       font-size: 1rem;
+      font-weight: 500;
       line-height: 1.5;
       resize: none;
       -webkit-appearance: none;
       appearance: none;
       transition:
-        border-color 0.3s ease,
-        background-color 0.3s ease,
-        box-shadow 0.4s ease;
+        background-color 0.2s ease,
+        box-shadow 0.2s ease,
+        transform 0.2s ease;
 
       &:focus {
         outline: none;
-        border-color: var(--color-neon-cyan);
-        background: rgba(0, 229, 255, 0.04);
-        box-shadow: 0 0 0 4px rgba(0, 229, 255, 0.12);
+        background: rgba(255, 255, 255, 0.35);
+        box-shadow: 4px 4px 0 var(--color-ink);
+        transform: translate3d(-2px, -2px, 0);
       }
 
       &:-webkit-autofill {
-        -webkit-text-fill-color: var(--color-fg);
-        box-shadow: 0 0 0 100px var(--color-ink-raised) inset;
+        -webkit-text-fill-color: var(--color-ink);
+        box-shadow: 0 0 0 100px var(--color-acid) inset;
       }
     }
 
@@ -2806,15 +2647,16 @@
 
     label {
       position: absolute;
-      left: 1rem;
+      left: 1.125rem;
       top: 1.1rem;
       font-size: 1rem;
-      color: var(--color-fg-muted);
+      font-weight: 600;
+      color: rgba(11, 11, 16, 0.6);
       pointer-events: none;
       transform-origin: 0 0;
       transition:
-        transform 0.4s var(--ease-out),
-        color 0.3s ease;
+        transform 0.3s var(--ease-out),
+        color 0.2s ease;
     }
 
     input:focus + label,
@@ -2826,7 +2668,7 @@
 
     input:focus + label,
     textarea:focus + label {
-      color: var(--color-neon-cyan);
+      color: var(--color-ink);
     }
   }
 
@@ -2856,7 +2698,7 @@
     width: 3.5rem;
     height: 3.5rem;
     fill: none;
-    stroke: var(--color-acid);
+    stroke: var(--color-ink);
     stroke-width: 2.5;
     stroke-linecap: round;
     stroke-linejoin: round;
@@ -2887,29 +2729,27 @@
   }
 
   .result-heading {
-    font-family: var(--font-display);
-    font-size: clamp(2rem, 3.5vw, 2.75rem);
-    font-weight: 700;
-    line-height: 1.1;
-    letter-spacing: var(--track-heading);
+    @include display;
+    font-size: clamp(2.5rem, 4.5vw, 3.75rem);
   }
 
   .result-body {
     margin-bottom: 0.75rem;
     font-size: 1.0625rem;
+    font-weight: 500;
     line-height: 1.6;
-    color: var(--color-fg-muted);
+    color: rgba(11, 11, 16, 0.75);
   }
 
   /* ===== FOOTER ===== */
   .footer {
-    padding: clamp(4rem, 10vh, 6rem) 0 2rem;
-    border-top: 1px solid var(--color-ink-hairline);
+    padding: clamp(3.5rem, 9vh, 5.5rem) 0 2rem;
   }
 
   // The footer wordmark only lights up under the pointer
+  // Sized so "CAY'S STUDIO" spans the container (Anton is about 5em wide)
   .footer-mark {
-    font-size: clamp(2.75rem, 14.2vw, 13.5rem);
+    font-size: min(calc((100vw - 2 * var(--gutter)) / 5.1), 15.6rem);
     text-align: center;
 
     &::after {
@@ -2937,9 +2777,9 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem 2rem;
-    margin-top: clamp(2.5rem, 6vh, 4rem);
+    margin-top: clamp(2rem, 5vh, 3rem);
     padding-top: 1.5rem;
-    border-top: 1px solid var(--color-ink-hairline);
+    border-top: 1px solid var(--color-ink-line);
     font-size: 0.8125rem;
     color: var(--color-fg-subtle);
   }
@@ -2948,7 +2788,10 @@
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    color: var(--color-fg-muted);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-fg);
   }
 
   .footer-affiliation {
@@ -2956,11 +2799,14 @@
   }
 
   .footer-top {
-    color: var(--color-fg-muted);
-    transition: color 0.3s ease;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-fg);
+    transition: color 0.2s ease;
 
     &:hover {
-      color: var(--color-fg);
+      color: var(--color-acid);
     }
   }
 
@@ -3047,13 +2893,13 @@
     place-items: center;
     width: 2.75rem;
     height: 2.75rem;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid var(--color-ink-line);
+    border: 1.5px solid var(--color-fg);
     color: var(--color-fg);
     transition:
-      background-color 0.3s ease,
-      transform 0.5s var(--ease-out);
+      background-color 0.2s ease,
+      border-color 0.2s ease,
+      color 0.2s ease,
+      transform 0.4s var(--ease-out);
 
     svg {
       width: 1.1rem;
@@ -3065,7 +2911,9 @@
     }
 
     &:hover {
-      background: rgba(255, 255, 255, 0.16);
+      background: var(--color-acid);
+      border-color: var(--color-acid);
+      color: var(--color-ink);
       transform: rotate(90deg);
     }
   }
@@ -3085,12 +2933,13 @@
   }
 
   .case-title {
-    font-family: var(--font-display);
-    font-size: clamp(2.25rem, 4.6vw, 4.5rem);
-    font-weight: 700;
-    line-height: 1;
-    letter-spacing: var(--track-display);
+    @include display;
+    font-size: clamp(2.75rem, 6vw, 6rem);
     text-wrap: balance;
+
+    &:lang(zh) {
+      line-height: 1.1;
+    }
   }
 
   .case-desc {
@@ -3122,7 +2971,7 @@
     height: clamp(22rem, calc(100svh - 19rem), 46rem);
     aspect-ratio: 9 / 16;
     overflow: hidden;
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-sm);
     background: #000;
     box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
     scroll-snap-align: start;
@@ -3171,16 +3020,21 @@
   }
 
   .case-next-label {
-    font-size: 0.875rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
     color: var(--color-fg-subtle);
   }
 
   .case-next-title {
-    font-family: var(--font-display);
-    font-size: clamp(1.75rem, 4vw, 3.25rem);
-    font-weight: 700;
-    line-height: 1.1;
-    letter-spacing: var(--track-display);
+    @include display;
+    font-size: clamp(2.25rem, 5vw, 4.5rem);
+    transition: color 0.2s ease;
+
+    .case-next:hover & {
+      color: var(--accent);
+    }
   }
 
   /* ===== CURSOR BADGE ===== */
@@ -3198,27 +3052,34 @@
     }
   }
 
+  // A yellow tag that tilts in over clips
   .cursor-badge {
     position: absolute;
     left: 0;
     top: 0;
-    display: grid;
-    place-items: center;
-    width: 5.25rem;
-    height: 5.25rem;
+    padding: 0.55rem 0.85rem 0.45rem;
     translate: -50% -50%;
-    border-radius: 50%;
+    rotate: -6deg;
     background: var(--color-acid);
     color: var(--color-ink);
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-    box-shadow: 0 1rem 2.5rem -0.5rem rgba(228, 255, 26, 0.45);
+    font-family: var(--font-condensed);
+    font-size: 1.125rem;
+    line-height: 1;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    box-shadow: 4px 4px 0 var(--color-neon-pink);
     opacity: 0;
     transform: scale(0);
     transition:
-      transform 0.5s var(--ease-out),
-      opacity 0.3s ease;
+      transform 0.35s cubic-bezier(0.34, 1.36, 0.64, 1),
+      opacity 0.2s ease;
+
+    &:lang(zh) {
+      font-family: var(--font-sans);
+      font-size: 0.9375rem;
+      font-weight: 700;
+    }
   }
 
   .cursor:global(.is-active) .cursor-badge {
@@ -3227,47 +3088,18 @@
   }
 
   /* ===== REDUCED MOTION ===== */
-  // No pinned hero, no scroll-scrubbed effects: everything sits still.
+  // No scroll-scrubbed or looping motion: everything sits still.
   @media (prefers-reduced-motion: reduce) {
-    .hero {
-      height: auto;
-    }
-
-    .hero-sticky {
-      position: relative;
-      height: auto;
-      padding-bottom: 3rem;
-    }
-
-    .hero-head {
+    .hero-media,
+    .hero-content {
       opacity: 1;
       transform: none;
     }
 
-    .hero-slot,
-    .hero-halo,
-    .hero-steps {
-      display: none;
-    }
-
-    .hero-media {
-      position: relative;
-      inset: auto;
-      width: min(80rem, calc(100vw - 2 * var(--gutter)));
-      aspect-ratio: 16 / 9;
-      margin-top: 2.5rem;
-      animation: none;
-    }
-
-    .hero-stage {
-      transform: none;
-    }
-
-    .hero-video {
-      transform: none;
-    }
-
-    .hero-mark,
+    .hero-video,
+    .hero-badge,
+    .badge-ring,
+    .hero-line > span,
     .intro,
     .nav {
       animation: none;
@@ -3282,6 +3114,12 @@
     }
 
     .chapter-card {
+      transform: none;
+    }
+
+    .btn:hover,
+    .nav-cta:hover,
+    .member:hover .member-photo {
       transform: none;
     }
   }
