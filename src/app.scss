@@ -1,6 +1,8 @@
 @use '$lib/styles' as *;
 
-@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+// Inter is only downloaded on devices without Apple's system font (SF Pro),
+// because the font stacks below list the system font first.
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=JetBrains+Mono:wght@400;500&display=swap');
 
 :root {
   --color-black: #080808;
@@ -17,24 +19,45 @@
   --color-border-light: rgba(255, 255, 255, 0.2);
   --color-border-dark: rgba(0, 0, 0, 0.1);
 
-  /* Studio theme: pop cyberpunk */
+  /* Studio theme: neon on ink */
   --color-ink: #0b0b10;
   --color-ink-raised: #15151d;
+  --color-ink-elevated: #1d1d28;
   --color-ink-line: rgba(255, 255, 255, 0.12);
-  --color-ink-grid: rgba(255, 255, 255, 0.045);
+  --color-ink-hairline: rgba(255, 255, 255, 0.07);
   --color-fg: #f2f2f7;
   --color-fg-muted: #a0a0b4;
+  --color-fg-subtle: #6c6c80;
   --color-neon-pink: #ff2e88;
   --color-neon-cyan: #00e5ff;
   --color-acid: #e4ff1a;
-  --shadow-pop-pink: 6px 6px 0 var(--color-neon-pink);
-  --shadow-pop-cyan: 6px 6px 0 var(--color-neon-cyan);
+  --gradient-neon: linear-gradient(
+    90deg,
+    var(--color-neon-pink) 0%,
+    #b45cff 50%,
+    var(--color-neon-cyan) 100%
+  );
+  --glass-bg: rgba(11, 11, 16, 0.6);
+  --glass-filter: saturate(180%) blur(20px);
+
+  --radius-sm: 12px;
+  --radius-md: 20px;
+  --radius-lg: 32px;
+  --radius-pill: 999px;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  --nav-height: 56px;
 
   --font-display:
-    'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-sans: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+    -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter',
+    'Helvetica Neue', 'PingFang SC', 'Noto Sans SC', sans-serif;
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue',
+    'PingFang SC', 'Noto Sans SC', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
-  --font-chinese: 'Noto Sans SC', 'PingFang SC', sans-serif;
+  --font-chinese: 'PingFang SC', 'Noto Sans SC', sans-serif;
 
   --font-size-root: 16px;
   --font-size-xs: 0.6875rem;
@@ -168,8 +191,38 @@ button {
 }
 
 /* ===== CHINESE FONT OVERRIDE ===== */
+// The display and body stacks already fall back to PingFang SC / Noto Sans SC
+// for Chinese characters; only the mono stack needs Chinese fallbacks.
 :lang(zh) {
-  --font-display: 'Noto Sans SC', 'PingFang SC', sans-serif;
-  --font-sans: 'Noto Sans SC', 'PingFang SC', sans-serif;
-  --font-mono: 'JetBrains Mono', 'Noto Sans SC', 'PingFang SC', monospace;
+  --font-mono: 'JetBrains Mono', 'PingFang SC', 'Noto Sans SC', monospace;
+}
+
+/* ===== SCROLL LOCK ===== */
+// Set by setScrollLocked() in src/lib/actions/motion.js
+html.scroll-locked {
+  overflow: hidden;
+}
+
+/* ===== SCROLL REVEAL ===== */
+// Add class="reveal" plus use:reveal (src/lib/actions/motion.js). Elements
+// only start hidden once the page has hydrated (`motion-ready`), so content
+// never disappears if JavaScript fails, and visitors who prefer reduced
+// motion never get the class at all.
+html.motion-ready .reveal {
+  transition:
+    opacity 1s var(--ease-out),
+    transform 1.2s var(--ease-out);
+  transition-delay: var(--reveal-delay, 0ms);
+
+  &:not(.is-in) {
+    opacity: 0;
+    transform: translate3d(0, 2.5rem, 0);
+  }
+}
+
+/* ===== LANGUAGE SWITCH CROSSFADE (View Transitions API) ===== */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.5s;
+  animation-timing-function: var(--ease-in-out);
 }
